@@ -81,7 +81,26 @@ export function parseCsvRows(text: string): string[][] {
   return (parsed.data ?? []).filter((r): r is string[] => Array.isArray(r));
 }
 
-/** Google Forms export: 17 columns, fixed order (see spec). */
+/**
+ * Columns that may hold each activity's times: the original position first, then any other
+ * column whose header asks for them. Google Forms appends a re-created question at the end of the
+ * sheet and leaves the old column behind, empty.
+ */
+function timeColumns(header: string[]) {
+  const find = (original: number, activity: RegExp) => [
+    original,
+    ...header.flatMap((h, i) =>
+      i !== original && /\btimes\b/i.test(h) && activity.test(h) ? [i] : [],
+    ),
+  ];
+  return {
+    construction: find(8, /construction/i),
+    research: find(12, /research/i),
+    training: find(15, /troop|training|thursday/i),
+  };
+}
+
+/** Google Forms export: fixed column order (see spec), except times, which are also found by header. */
 export function parseCsv(text: string, mondayActivity: 'construction' | 'research' = 'construction'): ParsedImport {
   const parsed = Papa.parse<string[]>(text.trim(), { skipEmptyLines: true });
   const rows = (parsed.data ?? []).filter((r) => Array.isArray(r) && r.length > 1);
@@ -96,7 +115,9 @@ export function parseCsv(text: string, mondayActivity: 'construction' | 'researc
   const body = hasHeader ? rows.slice(1) : rows;
 
   // Forms without any :30 option use "14:00" for the whole hour; decide once for the whole file.
-  const wholeHours = !body.some((r) => [8, 12, 15].some((n) => HALF_HOUR.test(String(r[n] ?? ""))));
+  const columns = timeColumns(hasHeader ? first.map((h) => String(h ?? "")) : []);
+  const allTimeColumns = Object.values(columns).flat();
+  const wholeHours = !body.some((r) => allTimeColumns.some((n) => HALF_HOUR.test(String(r[n] ?? ""))));
 
   const latest = new Map<string, { player: Player; submission: Submission }>();
   let duplicatesDropped = 0;
@@ -104,6 +125,7 @@ export function parseCsv(text: string, mondayActivity: 'construction' | 'researc
   body.forEach((r, i) => {
     const rowNo = i + (hasHeader ? 2 : 1);
     const c = (n: number) => String(r[n] ?? "").trim();
+    const times = (cols: number[]) => parseTimes(cols.map(c).find(Boolean) ?? "", wholeHours);
     const playerId = c(2);
     const name = c(1);
     if (!playerId) {
@@ -128,14 +150,14 @@ export function parseCsv(text: string, mondayActivity: 'construction' | 'researc
       mon_normal_fc: parseNumber(c(5)),
       mon_refined_fc: parseNumber(c(6)),
       mon_speedup_days: parseNumber(c(7)),
-      mon_hours: parseTimes(c(8), wholeHours),
+      mon_hours: times(columns.construction),
       requests_tuesday: yes(c(9)),
       tue_speedup_days: parseNumber(c(10)),
       tue_shards: parseNumber(c(11)),
-      tue_hours: parseTimes(c(12), wholeHours),
+      tue_hours: times(columns.research),
       requests_thursday: yes(c(13)),
       thu_speedup_days: parseNumber(c(14)),
-      thu_hours: parseTimes(c(15), wholeHours),
+      thu_hours: times(columns.training),
       comment: c(16),
     };
 
