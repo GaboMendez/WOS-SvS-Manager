@@ -112,14 +112,14 @@ export function insertSubmissionsBulk(periodId: string, submissions: {
   requests_monday?: boolean;
   requests_tuesday?: boolean;
   requests_thursday?: boolean;
-  mon_hours?: number[];
+  mon_hours?: (string | number)[];
   mon_normal_fc?: number;
   mon_refined_fc?: number;
   mon_speedup_days?: number;
-  tue_hours?: number[];
+  tue_hours?: (string | number)[];
   tue_shards?: number;
   tue_speedup_days?: number;
-  thu_hours?: number[];
+  thu_hours?: (string | number)[];
   thu_speedup_days?: number;
   submitted_at: string;
 }[]) {

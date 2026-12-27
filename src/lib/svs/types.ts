@@ -39,6 +39,9 @@ export const DEFAULT_WEIGHTS: Weights = {
   trainingSpeedupDay: 1,
 };
 
+/** "HH:MM" half-hour slot. Older imports stored a bare hour number, meaning both of its halves. */
+export type PreferredTime = string | number;
+
 export type Submission = {
   player_id: string;
   submitted_at: string;
@@ -46,14 +49,14 @@ export type Submission = {
   mon_normal_fc: number;
   mon_refined_fc: number;
   mon_speedup_days: number;
-  mon_hours: number[];
+  mon_hours: PreferredTime[];
   requests_tuesday: boolean;
   tue_speedup_days: number;
   tue_shards: number;
-  tue_hours: number[];
+  tue_hours: PreferredTime[];
   requests_thursday: boolean;
   thu_speedup_days: number;
-  thu_hours: number[];
+  thu_hours: PreferredTime[];
   comment: string;
 };
 

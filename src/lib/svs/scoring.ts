@@ -22,10 +22,15 @@ export function requestsDay(day: DayKey, s: Submission): boolean {
   return s.requests_thursday;
 }
 
-export function preferredHours(day: DayKey, s: Submission): number[] {
-  if (day === "monday") return s.mon_hours ?? [];
-  if (day === "tuesday") return s.tue_hours ?? [];
-  return s.thu_hours ?? [];
+/** Preferred half-hour slots ("HH:MM"); hour numbers from older imports expand to both halves. */
+export function preferredSlots(day: DayKey, s: Submission): string[] {
+  const times =
+    (day === "monday" ? s.mon_hours : day === "tuesday" ? s.tue_hours : s.thu_hours) ?? [];
+  return times.flatMap((t) => {
+    if (typeof t === "string") return [t];
+    const hh = String(t).padStart(2, "0");
+    return [`${hh}:00`, `${hh}:30`];
+  });
 }
 
 export function formatScore(n: number): string {

@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { AppShell } from "@/components/AppShell";
 import { PlayerDetail } from "@/components/PlayerDetail";
 import { useAllianceLookup, useClearAll, useCurrentPeriod, useRoster, useWeights } from "@/lib/svs/data";
-import { formatScore, preferredHours, requestsDay, scoreFor } from "@/lib/svs/scoring";
+import { formatScore, preferredSlots, requestsDay, scoreFor } from "@/lib/svs/scoring";
 import { activityDay } from "@/lib/svs/types";
 
 
@@ -224,9 +224,9 @@ function PlayersPage() {
         hours={
           selected && subs.get(selected)
             ? {
-                monday: preferredHours(activityDay("monday", order), subs.get(selected)!),
-                tuesday: preferredHours(activityDay("tuesday", order), subs.get(selected)!),
-                thursday: preferredHours("thursday", subs.get(selected)!),
+                monday: preferredSlots(activityDay("monday", order), subs.get(selected)!),
+                tuesday: preferredSlots(activityDay("tuesday", order), subs.get(selected)!),
+                thursday: preferredSlots("thursday", subs.get(selected)!),
               }
             : undefined
         }

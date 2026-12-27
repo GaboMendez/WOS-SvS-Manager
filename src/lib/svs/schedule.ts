@@ -1,4 +1,4 @@
-import { preferredHours, requestsDay, scoreFor } from "./scoring";
+import { preferredSlots, requestsDay, scoreFor } from "./scoring";
 import {
   SLOTS,
   DAYS,
@@ -44,7 +44,7 @@ export function scheduleDay(
   weights: Weights,
 ): DayResult {
   const candidates = submissions
-    .filter((s) => requestsDay(day, s) && preferredHours(day, s).length > 0)
+    .filter((s) => requestsDay(day, s) && preferredSlots(day, s).length > 0)
     .map((s) => ({ s, score: scoreFor(day, s, weights) }))
     .sort((a, b) => {
       if (b.score !== a.score) return b.score - a.score;
@@ -57,10 +57,7 @@ export function scheduleDay(
   const slotToCandidate = new Map<string, number>();
 
   const slotsFor = (idx: number): string[] =>
-    preferredHours(day, candidates[idx]!.s).flatMap((hour) => {
-      const hh = String(hour).padStart(2, "0");
-      return [`${hh}:00`, `${hh}:30`];
-    });
+    preferredSlots(day, candidates[idx]!.s);
 
   // Augmenting-path search: seats idx directly if a preferred slot is free; otherwise
   // recursively displaces the occupant into one of their OWN other preferred slots.

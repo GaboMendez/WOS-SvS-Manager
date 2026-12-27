@@ -13,7 +13,7 @@ import {
   useCurrentPeriod,
 } from "@/lib/svs/data";
 import { downloadCsv, toCsv } from "@/lib/svs/csv";
-import { formatScore, preferredHours, scoreFor } from "@/lib/svs/scoring";
+import { formatScore, preferredSlots, scoreFor } from "@/lib/svs/scoring";
 import { activityDay, daysFor, SLOTS, type DayKey } from "@/lib/svs/types";
 
 
@@ -559,9 +559,9 @@ function Dashboard() {
         hours={
           selected && subs.get(selected)
             ? {
-                monday: preferredHours(activityDay("monday", order), subs.get(selected)!),
-                tuesday: preferredHours(activityDay("tuesday", order), subs.get(selected)!),
-                thursday: preferredHours("thursday", subs.get(selected)!),
+                monday: preferredSlots(activityDay("monday", order), subs.get(selected)!),
+                tuesday: preferredSlots(activityDay("tuesday", order), subs.get(selected)!),
+                thursday: preferredSlots("thursday", subs.get(selected)!),
               }
             : undefined
         }

@@ -30,22 +30,49 @@ function parseTimestamp(ts: string): number {
   return Date.parse(ts);
 }
 
-const num = (v: string): number => {
-  const cleaned = (v ?? "").replace(/[^0-9.,-]/g, "").replace(/,/g, "");
-  const n = Number.parseFloat(cleaned);
-  return Number.isFinite(n) ? n : 0;
-};
-
-export function parseHours(v: string): number[] {
-  if (!v) return [];
-  const out: number[] = [];
-  for (const part of v.split(/[,;/|]+/)) {
-    const m = part.trim().match(/^(\d{1,2})/);
-    if (!m) continue;
-    const h = Number.parseInt(m[1] ?? "", 10);
-    if (h >= 0 && h <= 23 && !out.includes(h)) out.push(h);
+/**
+ * Reads a number in either English or European notation. A separator followed by exactly three
+ * digits groups thousands ("2.000", "2,000", "1.234.567"); otherwise it is a decimal ("1.5", "2,5").
+ */
+export function parseNumber(v: string): number {
+  const cleaned = (v ?? "").replace(/[^0-9.,-]/g, "");
+  const token = cleaned.match(/^-?\d*(?:[.,]\d+)*/)?.[0] ?? "";
+  let normalized: string;
+  if (/^-?[1-9]\d{0,2}(?:\.\d{3})+(?:,\d+)?$/.test(token)) {
+    normalized = token.replace(/\./g, "").replace(",", ".");
+  } else if (/^-?[1-9]\d{0,2}(?:,\d{3})+(?:\.\d+)?$/.test(token)) {
+    normalized = token.replace(/,/g, "");
+  } else {
+    normalized = token.replace(",", ".");
   }
-  return out;
+  const n = Number.parseFloat(normalized);
+  return Number.isFinite(n) ? n : 0;
+}
+
+/** Matches a half-hour time such as "14:30" (or "11.30", a typo present in some form options). */
+const HALF_HOUR = /(?:^|[,;/|])\s*\d{1,2}[:.]30/;
+
+/**
+ * Parses a list of times into "HH:MM" half-hour slots. With `wholeHours` (forms that only
+ * offer full hours), "14:00" means the entire hour and yields both 14:00 and 14:30.
+ */
+export function parseTimes(v: string, wholeHours = false): string[] {
+  const out = new Set<string>();
+  for (const part of (v ?? "").split(/[,;/|]+/)) {
+    const m = part.trim().match(/^(\d{1,2})(?:[:.](\d{2}))?/);
+    if (!m) continue;
+    const h = Number(m[1]);
+    const min = Number(m[2] ?? 0);
+    if (h > 23 || min > 59) continue;
+    const hh = String(h).padStart(2, "0");
+    if (wholeHours || m[2] === undefined) {
+      out.add(`${hh}:00`);
+      out.add(`${hh}:30`);
+    } else {
+      out.add(`${hh}:${min < 30 ? "00" : "30"}`);
+    }
+  }
+  return [...out];
 }
 
 /** Splits raw CSV text into rows/columns for display (e.g. a preview table), no domain parsing. */
@@ -67,6 +94,9 @@ export function parseCsv(text: string, mondayActivity: 'construction' | 'researc
     /timestamp|zeitstempel/i.test(String(first[0] ?? "")) ||
     !/^\d+$/.test(String(first[2] ?? "").trim());
   const body = hasHeader ? rows.slice(1) : rows;
+
+  // Forms without any :30 option use "14:00" for the whole hour; decide once for the whole file.
+  const wholeHours = !body.some((r) => [8, 12, 15].some((n) => HALF_HOUR.test(String(r[n] ?? ""))));
 
   const latest = new Map<string, { player: Player; submission: Submission }>();
   let duplicatesDropped = 0;
@@ -95,17 +125,17 @@ export function parseCsv(text: string, mondayActivity: 'construction' | 'researc
       player_id: playerId,
       submitted_at: submittedAt,
       requests_monday: yes(c(4)),
-      mon_normal_fc: num(c(5)),
-      mon_refined_fc: num(c(6)),
-      mon_speedup_days: num(c(7)),
-      mon_hours: parseHours(c(8)),
+      mon_normal_fc: parseNumber(c(5)),
+      mon_refined_fc: parseNumber(c(6)),
+      mon_speedup_days: parseNumber(c(7)),
+      mon_hours: parseTimes(c(8), wholeHours),
       requests_tuesday: yes(c(9)),
-      tue_speedup_days: num(c(10)),
-      tue_shards: num(c(11)),
-      tue_hours: parseHours(c(12)),
+      tue_speedup_days: parseNumber(c(10)),
+      tue_shards: parseNumber(c(11)),
+      tue_hours: parseTimes(c(12), wholeHours),
       requests_thursday: yes(c(13)),
-      thu_speedup_days: num(c(14)),
-      thu_hours: parseHours(c(15)),
+      thu_speedup_days: parseNumber(c(14)),
+      thu_hours: parseTimes(c(15), wholeHours),
       comment: c(16),
     };
 

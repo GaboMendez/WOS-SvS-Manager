@@ -25,7 +25,7 @@ export function PlayerDetail({
   player?: Player | undefined;
   submission?: Submission | undefined;
   scores?: Record<DayKey, number> | undefined;
-  hours?: Record<DayKey, number[]> | undefined;
+  hours?: Record<DayKey, string[]> | undefined;
   mondayActivity?: MondayActivity | undefined;
   onClose: () => void;
 }) {
@@ -78,10 +78,10 @@ export function PlayerDetail({
                   </>
                 )}
                 <Row
-                  label="Preferred hours (UTC)"
+                  label="Preferred times (UTC)"
                   value={
                     hours && hours[d.key].length
-                      ? hours[d.key].map((h) => `${String(h).padStart(2, "0")}:00`).join(" ")
+                      ? hours[d.key].join(" ")
                       : "—"
                   }
                 />

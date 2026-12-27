@@ -230,7 +230,7 @@ function ImportPage() {
               />
               <p className="text-sm font-medium">Choose a CSV file</p>
               <p className="font-mono text-[11px] text-mut mt-1">
-                Latest submission per player ID is kept · times read as UTC hours
+                Latest submission per player ID is kept · times read as UTC, in 30-minute slots
               </p>
             </label>
           </>
