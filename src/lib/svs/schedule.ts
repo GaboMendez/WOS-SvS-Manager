@@ -29,6 +29,36 @@ export function schedulePeriod(submissions: Submission[], players: Record<string
 }
 
 /**
+ * Seats one added player in their earliest free preferred slot on each requested day, leaving
+ * everyone already scheduled (including manual changes) where they are.
+ */
+export function placePlayer(
+  submission: Submission,
+  alliance: string,
+  existing: Appointment[],
+  weights: Weights,
+  order: MondayActivity = "construction",
+): DayResult {
+  const result: DayResult = { appointments: [], waitlist: [] };
+  for (const { key: day } of DAYS) {
+    const activity = activityDay(day, order);
+    const slots = preferredSlots(activity, submission);
+    if (!requestsDay(activity, submission) || slots.length === 0) continue;
+    const taken = new Set(existing.filter((a) => a.day === day).map((a) => a.slot));
+    const slot = slots.find((s) => !taken.has(s));
+    const entry = {
+      day,
+      player_id: submission.player_id,
+      alliance,
+      score: scoreFor(activity, submission, weights),
+    };
+    if (slot) result.appointments.push({ ...entry, slot });
+    else result.waitlist.push({ ...entry, reason: "preferred times already taken" });
+  }
+  return result;
+}
+
+/**
  * Deterministic scheduler: same input + same weights = same output.
  * Sorted by score desc, then earliest submission timestamp, then player id.
  *

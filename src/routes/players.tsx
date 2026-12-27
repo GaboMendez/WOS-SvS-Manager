@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
+import { AddPlayerDialog } from "@/components/AddPlayerDialog";
 import { AppShell } from "@/components/AppShell";
 import { PlayerDetail } from "@/components/PlayerDetail";
 import { useAllianceLookup, useClearAll, useCurrentPeriod, useRoster, useWeights } from "@/lib/svs/data";
@@ -27,7 +28,8 @@ export const Route = createFileRoute("/players")({
 });
 
 function PlayersPage() {
-  const order = useCurrentPeriod().data?.monday_activity;
+  const currentPeriod = useCurrentPeriod();
+  const order = currentPeriod.data?.monday_activity;
   const roster = useRoster();
   const weights = useWeights();
   const allianceLookup = useAllianceLookup();
@@ -35,6 +37,7 @@ function PlayersPage() {
   const [selected, setSelected] = useState<string | null>(null);
   const [allianceFilter, setAllianceFilter] = useState("all");
   const [sortBy, setSortBy] = useState<"name" | "mon" | "tue" | "thu">("name");
+  const [adding, setAdding] = useState(false);
   const clearAll = useClearAll();
 
   // Get unique alliances
@@ -126,6 +129,14 @@ function PlayersPage() {
           <option value="thu">Sort by Thu score</option>
         </select>
         <button
+          onClick={() => setAdding(true)}
+          disabled={!currentPeriod.data}
+          title={currentPeriod.data ? undefined : "Create a period first"}
+          className="text-xs font-medium px-2.5 py-1.5 rounded-md bg-primary text-primary-foreground whitespace-nowrap disabled:opacity-50"
+        >
+          Add player
+        </button>
+        <button
           onClick={() => {
             if (
               !window.confirm(
@@ -197,7 +208,7 @@ function PlayersPage() {
               {rows.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="px-3 py-4 text-mut text-[11px]">
-                    No players yet — import a sign-up CSV first.
+                    No players yet — import a sign-up CSV or add a player.
                   </td>
                 </tr>
               ) : null}
@@ -205,6 +216,13 @@ function PlayersPage() {
           </table>
         </div>
       </div>
+
+      <AddPlayerDialog
+        open={adding}
+        onClose={() => setAdding(false)}
+        alliances={allAlliances}
+        mondayActivity={order}
+      />
 
       <PlayerDetail
         mondayActivity={order}

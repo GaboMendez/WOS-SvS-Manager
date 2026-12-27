@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type Period } from "@/integrations/api/client";
-import { schedulePeriod } from "./schedule";
+import { placePlayer, schedulePeriod } from "./schedule";
 import {
   DAYS,
   DEFAULT_WEIGHTS,
@@ -307,6 +307,62 @@ export function useRecompute() {
     onSuccess: () => {
       const periodId = currentPeriod.data?.id;
       if (periodId) {
+        qc.invalidateQueries({ queryKey: ["schedule", periodId] });
+      }
+    },
+  });
+}
+
+// ============ ADD PLAYER ============
+
+export function useAddPlayer() {
+  const qc = useQueryClient();
+  const currentPeriod = useCurrentPeriod();
+
+  return useMutation({
+    mutationFn: async ({ player, submission }: { player: Player; submission: Submission }) => {
+      const periodId = currentPeriod.data?.id;
+      if (!periodId) throw new Error("No active period");
+
+      const [players, appts, settings] = await Promise.all([
+        api.getPlayers(periodId),
+        api.getAppointments(periodId),
+        api.getSettings(),
+      ]);
+      // The bulk inserts replace existing rows, so never let a typed ID overwrite someone.
+      const duplicate = (players as Player[]).find((p) => p.player_id === player.player_id);
+      if (duplicate) {
+        throw new Error(`ID ${player.player_id} already belongs to ${duplicate.name} in this period.`);
+      }
+
+      const weights = {
+        ...DEFAULT_WEIGHTS,
+        ...((settings?.weights ?? {}) as Partial<Weights>),
+      } as Weights;
+      const placed = placePlayer(
+        submission,
+        player.alliance,
+        appts as Appointment[],
+        weights,
+        currentPeriod.data?.monday_activity,
+      );
+
+      await api.insertPlayersBulk([{ ...player, updated_at: new Date().toISOString() }], periodId);
+      await api.insertSubmissionsBulk([submission], periodId);
+      await api.insertAppointmentsBulk(
+        placed.appointments.map((a) => ({ ...a, id: crypto.randomUUID() })),
+        periodId,
+      );
+      await api.insertWaitlistBulk(
+        placed.waitlist.map((w) => ({ ...w, id: crypto.randomUUID() })),
+        periodId,
+      );
+      return placed;
+    },
+    onSettled: () => {
+      const periodId = currentPeriod.data?.id;
+      if (periodId) {
+        qc.invalidateQueries({ queryKey: ["roster", periodId] });
         qc.invalidateQueries({ queryKey: ["schedule", periodId] });
       }
     },
